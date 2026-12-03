@@ -1,23 +1,33 @@
-# What still needs to be added for a working mobile build
+# What still needs attention
 
-## Required to build on Android
+## Build status
+
+Verified in this workspace:
+
+- `:app:assembleDebug` builds `app/build/outputs/apk/debug/app-debug.apk`.
+- `:app:testDebugUnitTest` passes.
+- `:app:lintDebug` completes with no lint errors.
+
+Build inputs:
 
 - JDK 17
-- Android SDK 35 (`compileSdk = 35`, `targetSdk = 35`; `minSdk = 26`)
-- Android Gradle Plugin 8.7.3 + Kotlin Android 2.0.21
-- Gradle executable or Gradle wrapper (`gradle-wrapper.jar`, `gradlew`, `gradlew.bat`, `gradle/wrapper/gradle-wrapper.properties`)
-- `local.properties` or `ANDROID_HOME` pointing at the SDK
-- Android release signing for release builds
+- Android SDK 35 (`compileSdk = 35`, `targetSdk = 35`, `minSdk = 26`)
+- Android Gradle Plugin 8.7.3
+- Kotlin Android 2.0.21
+- Gradle 8.14.1 wrapper
 
-## Required for Android Layer 1 to actually affect Roblox
+## Android Layer 1 runtime testing
 
-- Rooted Android device with working `su`
-- Roblox Android app `com.roblox.client`
-- `/data/data/com.roblox.client/files/exe/ClientSettings/ClientAppSettings.json` writable inside Roblox sandbox
-- Android `am` + `monkey` available to restart `com.roblox.client`
-- `cp`, `chmod`, `cmp`, `mkdir`, `sh` available in root shell
-- Current Roblox Android build verified to read `ClientAppSettings.json`
-- Test that requested FastFlags are not overridden by server-side dynamic flag fetching
+Still required on a real device:
+
+- Install Shizuku and start it (ADB or root/Sui).
+- Grant Muttstrap Shizuku access.
+- Confirm `/data/local/tmp/ClientAppSettings.json` is created and readable.
+- Confirm Roblox `com.roblox.client` reads the file on launch.
+- Confirm the chosen FastFlags are not allowlisted away or overridden by server-side dynamic flags.
+- Test both Shizuku uid 2000 and uid 0 if possible.
+
+The app can verify that the write and restart commands ran. It cannot verify Roblox's internal flag handling from outside the game.
 
 ## Not implemented: Android Layer 2
 
@@ -32,16 +42,12 @@
 - Android shipped-default capture/revert
 - Strict Android build alignment
 
+Layer 2 remains Windows-only in the upstream source. It is not exposed by this app.
+
 ## Not implemented: full original Muttstrap feature parity
 
-Original source is preserved in `reference/upstream`, not converted. `PORTING.md` lists remaining portable/not-ported/unsupported features. Windows-only `src/win/` features, live memory injection, macros, DPAPI, system optimizer, registry, protocol/installer, multi-instance/window tiling, etc. are not working mobile features.
+The original source is preserved in `reference/upstream`; it is not converted. `PORTING.md` lists what is portable, not ported, or not applicable. Windows-only installer, live memory injection, macros, DPAPI account storage, system optimizer, registry tweaks, protocol handlers, multi-instance launching, and window tiling are not working mobile features.
 
-## To verify no errors
+## Release signing
 
-```bash
-gradle :app:assembleDebug
-gradle :app:testDebugUnitTest
-gradle :app:lint
-```
-
-No Android build/test/lint has been run in this environment.
+Debug APKs are signed with the Android debug key and are installable for testing. A public release should use a private upload key and its own signed APK/AAB. Never commit the keystore or its passwords.

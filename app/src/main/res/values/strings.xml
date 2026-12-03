@@ -2,8 +2,27 @@
 <resources>
     <string name="app_name">Muttstrap Mobile</string>
     <string name="title">Muttstrap Mobile</string>
-    <string name="subtitle">Android Layer 1 FastFlag JSON writer. Requires root/su on current Android Roblox.</string>
+    <string name="subtitle">Android Layer 1 FastFlag writer. Uses Shizuku; the app never asks for root directly.</string>
+    <string name="notice">Shizuku must be installed and running. Tap Check Shizuku, grant access, then apply. The JSON is written to /data/local/tmp/ClientAppSettings.json, which Roblox on Android reads at launch.</string>
+    <string name="default_flags">{\n  \"FFlagDebugDisplayFPS\": \"True\",\n  \"DFIntTaskSchedulerTargetFps\": \"240\",\n  \"FIntRobloxGuiBlurIntensity\": \"0\"\n}</string>
+    <string name="check_shizuku">Check Shizuku</string>
+    <string name="grant_shizuku">Grant Shizuku access</string>
     <string name="apply_layer1">Apply Android Layer 1</string>
     <string name="open_roblox">Open Roblox if installed</string>
-    <string name="notice">Best-effort Android Layer 1 only. Writes normalized ClientAppSettings.json to com.roblox.client, backs up existing file, verifies bytes, exports JSON, requests Roblox restart. No Layer 2 memory injection. Current Roblox may ignore it; unverified on device.</string>
+    <string name="shizuku_granted">Shizuku access granted.</string>
+    <string name="shizuku_denied">Shizuku access was denied.</string>
+    <string name="shizuku_waiting">Approve the Shizuku permission prompt.</string>
+    <string name="shizuku_unavailable">Shizuku is not running or is too old. Start Shizuku 13+, then tap Check Shizuku.</string>
+    <string name="shizuku_required">Grant Shizuku access before applying FastFlags.</string>
+    <string name="applying">Writing FastFlags through Shizuku…</string>
+    <string name="roblox_missing">Roblox (com.roblox.client) is not installed.</string>
+    <string name="result_ok">OK</string>
+    <string name="result_failed">FAILED</string>
+    <string name="label_target">Target: %1$s</string>
+    <string name="label_export">Export: %1$s</string>
+    <string name="label_backup">Backup: %1$s</string>
+    <string name="label_uid">Shizuku UID: %1$d</string>
+    <string name="status_uid_line">Shizuku UID: %1$d  |  Permission: %2$s</string>
+    <string name="permission_granted">granted</string>
+    <string name="permission_not_granted">not granted</string>
 </resources>

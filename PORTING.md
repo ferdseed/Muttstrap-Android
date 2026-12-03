@@ -12,13 +12,13 @@ This is not complete feature parity. "Portable" means the data or concept can be
 | Optional background Roblox updates | Not applicable as-is | Android app updates are handled by Play/Store or Roblox itself. |
 | Atomic Park-and-Rename build isolation | Windows-only | Requires filesystem semantics not available for Android Roblox. |
 | `roblox:` / `roblox-player:` protocol handling | Not ported | Android deep links differ; not registered in this scaffold. |
-| FastFlag JSON editor | Partially implemented | `Layer1Applier` normalizes JSON and writes string values; full original `src/fastflags.rs` preset/mod/FFM pipeline is not ported. |
+| FastFlag JSON editor | Partially implemented | `Layer1Applier` normalizes JSON and writes string values through Shizuku; full original `src/fastflags.rs` preset/mod/FFM pipeline is not ported. |
 | Live in-memory FastFlag engine | Not ported | Windows process-memory behavior; not safe or equivalent on Android. |
 | Multi-source offsets / offset discovery | Not ported | Windows/Roblox process-memory specific. |
 | Shipped-default capture/revert | Not ported | No backup/revert engine in this scaffold. |
 | 56 curated preset packs across 19 games | Data copied | Upstream assets copied; not surfaced or validated in Android UI. |
 | Per-game `PlaceId` auto-profiles | Not wired | Needs game detection and Android data model. |
-| `ClientAppSettings.json` sync | Best-effort Android Layer 1 | Writes `/data/data/com.roblox.client/files/exe/ClientSettings/ClientAppSettings.json` with root/`su`, backup, byte verification, Roblox restart; current Android Roblox may ignore it; unverified. |
+| `ClientAppSettings.json` sync | Android Layer 1 implemented with Shizuku | Writes `/data/local/tmp/ClientAppSettings.json` through a Shizuku UserService (uid 2000 or 0), backup, size verification, Roblox restart; APK build/test/lint verified; on-device Roblox behavior still needs testing. |
 | GlobalBasicSettings XML editor | Not ported | Needs Android-appropriate storage/export. |
 | Optional FFM Companion coexistence | Not wired | No FFM Android bridge. |
 | DPAPI-encrypted multi-account switcher | Not ported | Windows DPAPI is not available; Android Keystore design needed. |
@@ -61,4 +61,5 @@ This is not complete feature parity. "Portable" means the data or concept can be
 6. Add local persistence and backup/revert before any settings sync.
 7. Add Android release signing and update verification before distributing.
 8. Build/test on Android SDK 35 with `gradle :app:assembleDebug`, `gradle :app:testDebugUnitTest`, and lint.
-9. Review Roblox terms before any live-memory, FastFlag injection, macro, mod, multi-instance, or account features.
+9. Test the built APK on a real device with Shizuku and current Roblox.
+10. Review Roblox terms before any live-memory, FastFlag injection, macro, mod, multi-instance, or account features.

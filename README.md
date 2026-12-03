@@ -1,41 +1,106 @@
 # Muttstrap Mobile (Android)
 
-This is a **full-port-attempt Android scaffold**, not a complete port of Muttstrap. It includes a best-effort **Android Layer 1** `ClientAppSettings.json` writer; **Layer 2 live memory injection is not implemented**.
+Android Layer 1 FastFlag writer for Roblox, built around **Shizuku**. The app itself never asks for root. Shizuku runs the privileged write as either ADB shell (uid 2000) or root (uid 0).
 
-The original project is **Muttstrap 1.0.0**, a Windows 10/11 x64 Rust + Slint app. This directory adds a minimal Android app shell, copies the original assets, preserves MIT licensing and third-party notices, and documents what is portable versus unsupported in `PORTING.md`.
+This is **not** a full port of the Windows Muttstrap app. The original Muttstrap 1.0.0 source is preserved under `reference/upstream` for reference and licensing. Full feature parity and Android Layer 2 live-memory injection are **not implemented**.
 
-It is **not official**, **not tested on Android**, and **does not implement full feature parity**. No Roblox account, Layer 2 live-memory, macro, system-tweak, or update-signing behavior is performed by this scaffold. Android Layer 1 can write `ClientAppSettings.json` only through root/`su`, backs up and verifies bytes, exports JSON, and requests Roblox restart; it is unverified on a real device and current Roblox may ignore it.
+## What works
 
-## Current contents
+- Android app `com.muttstrap.mobile`, minSdk 26, targetSdk 35.
+- Shizuku status, permission request, and UID display.
+- FastFlag JSON editor.
+- JSON normalization:
+  - boolean `true` / `false` become `"True"` / `"False"`;
+  - numbers become strings;
+  - null, empty, array, and object values are dropped;
+  - the common `DFlag...` typo is repaired to `DFFlag...`;
+  - unknown flag-looking keys are kept.
+- Writes Roblox's external settings file:
 
-- Android `com.muttstrap.mobile` app shell.
-- Android Layer 1 FastFlag JSON editor + rooted writer in `app/src/main/java/com/muttstrap/mobile/Layer1Applier.kt`.
-- Launcher icon copied from upstream `assets/muttstrap_icon.png`.
-- Original upstream assets copied under `app/src/main/assets/muttstrap`.
-- `LICENSE` and `THIRD_PARTY_NOTICES.md` preserved.
-- `PORTING.md` feature-parity checklist for a full port attempt.
+  ```text
+  /data/local/tmp/ClientAppSettings.json
+  ```
 
-## Android Layer 1
+  Roblox on Android reads this file at launch. This is the same path used by Voidstrap for Android.
 
-`Layer1Applier.apply(context, flagsJson, restartRoblox = true)`:
+- Backs up the previous file once to:
 
-1. Parses JSON and emits Muttstrap-style string values.
-2. Keeps recognized FastFlag names, normalizes `DFlag` → `DFFlag`, drops unknown/blank/null/array/object values, strips FPS-cap flags.
-3. Writes app-local `files/layer1/ClientAppSettings.json`.
-4. With root/`su`, creates `/data/data/com.roblox.client/files/exe/ClientSettings`, backs up `ClientAppSettings.json`, copies normalized JSON to `/data/data/com.roblox.client/files/exe/ClientSettings/ClientAppSettings.json`, `chmod 0644`, verifies with `cmp`.
-5. Requests `am force-stop com.roblox.client` and restarts `com.roblox.client`.
-6. Also exports app-local `files/layer1/ClientAppSettings.export.json`.
+  ```text
+  /data/local/tmp/ClientAppSettings.json.muttstrap-backup
+  ```
 
-**Stock no-root Android cannot perform the root write.** Roblox Android sandbox, root/ROM differences, current Roblox builds, and whether Roblox reads this file can affect whether it works. Not verified on device.
+- Uses a temp file, `chmod 0644`, optional `chcon`, atomic `mv`, size verification, and `am force-stop` + relaunch of `com.roblox.client`.
+- Exports a copy of the normalized JSON to the app's private files for inspection.
+
+## Requirements
+
+1. Android 8.0 or newer.
+2. Roblox installed as `com.roblox.client`.
+3. [Shizuku](https://shizuku.rikka.app/) installed and running.
+   - Shizuku started through ADB gives uid 2000. This is enough to write `/data/local/tmp/ClientAppSettings.json` and restart Roblox.
+   - Shizuku with root/Sui gives uid 0.
+4. Grant Muttstrap access when Shizuku asks.
+
+## Use
+
+1. Open Muttstrap Mobile.
+2. Tap **Check Shizuku**.
+3. Tap **Grant Shizuku access** and approve the prompt.
+4. Paste or edit your FastFlag JSON.
+5. Tap **Apply Android Layer 1**.
+6. Roblox is stopped and relaunched. Check the in-game FPS display or the flag's visible effect.
+
+If the write fails, the status line shows the Shizuku exit code and shell output. The exported JSON is still written to the app's private files.
 
 ## Build
 
-Requires JDK 17, Android SDK 35, and Gradle/Android tooling. A Gradle wrapper is not included in this scaffold.
+The repository includes a Gradle wrapper.
 
 ```bash
-gradle :app:assembleDebug
+./gradlew :app:assembleDebug
 ```
 
-## Safety/status
+Output:
 
-Do not add Roblox credentials or memory-editing behavior to this scaffold without an explicit security review and a check of Roblox's current terms. The original Windows-only `src/win/` layer is not portable as-is.
+```text
+app/build/outputs/apk/debug/app-debug.apk
+```
+
+Verified with JDK 17, Android SDK 35, Gradle 8.14.1, Android Gradle Plugin 8.7.3, and Kotlin 2.0.21.
+
+On ARM64 Linux, Google's `aapt2` build-tool binary is x86_64. Build on an x86_64 host, or run that one binary through `qemu-x86_64` and pass:
+
+```bash
+./gradlew :app:assembleDebug \
+  -Pandroid.aapt2FromMavenOverride=/path/to/aapt2-wrapper
+```
+
+The wrapper should execute the SDK's x86_64 `aapt2` under QEMU. Do not commit a host-specific path to `gradle.properties`.
+
+## Tests and lint
+
+```bash
+./gradlew :app:testDebugUnitTest
+./gradlew :app:lintDebug
+```
+
+Unit tests cover FastFlag normalization and JSON serialization.
+
+## Status and limits
+
+- **APK build: verified** in this workspace; debug APK produced and signed with the debug key.
+- **Unit tests: passing.**
+- **Android lint: passing** (warnings only where noted by AGP; no lint errors).
+- **On-device Roblox test: not performed here.** Shizuku behavior depends on the device, Android version, Shizuku mode, and current Roblox build.
+- **Layer 2 live-memory injection: not implemented.** That is Windows-specific in the upstream project and is not safe or equivalent on Android.
+- **Full original Muttstrap feature parity: not implemented.** See `PORTING.md` and `WHATS_MISSING.md`.
+- Roblox may ignore or allowlist specific FastFlags. A successful file write does not guarantee a specific flag has an effect.
+- Keep `ClientAppSettings.json` small and use flags Roblox currently accepts. Server-side dynamic flags can override local values.
+
+## Safety
+
+Do not add Roblox credentials, account tokens, or memory-editing behavior without an explicit security review and a check of Roblox's current terms. The Windows-only `src/win/` layer is not portable as-is.
+
+## License
+
+MIT. Original Muttstrap attribution and third-party notices are preserved in `LICENSE` and `THIRD_PARTY_NOTICES.md`.

@@ -4,7 +4,16 @@ import android.content.Context
 import org.json.JSONObject
 import java.io.File
 
-/** Best-effort Android Layer 1 FastFlag writer. Requires root/su; not verified on stock Android Roblox. */
+/**
+ * Android Layer 1 FastFlag writer.
+ *
+ * Roblox on Android reads the external settings file:
+ *   /data/local/tmp/ClientAppSettings.json
+ *
+ * That path is outside the app sandbox. With Shizuku running as ADB shell
+ * (uid 2000) or root (uid 0), the UserService can write it without the app
+ * itself holding root.
+ */
 object Layer1Applier {
     data class Result(
         val ok: Boolean,
@@ -12,82 +21,77 @@ object Layer1Applier {
         val targetPath: String,
         val exportedPath: String,
         val backupPath: String,
+        val shizukuUid: Int,
     )
 
-    private data class SuResult(val exitCode: Int, val output: String)
-
     private const val ROBLOX_PACKAGE = "com.roblox.client"
-    private const val TARGET_DIR = "/data/data/$ROBLOX_PACKAGE/files/exe/ClientSettings"
+    private const val TARGET_DIR = "/data/local/tmp"
     private const val TARGET_FILE = "$TARGET_DIR/ClientAppSettings.json"
     private const val BACKUP_FILE = "$TARGET_FILE.muttstrap-backup"
 
     private val VALID_FLAG_PREFIXES = listOf(
-        "SDFFlag", "SDFInt", "DFFlag", "SFFlag", "DFInt", "SFInt", "DFFloat", "DFString", "DFLog",
-        "FFlag", "FInt", "FFloat", "FString", "FLog",
+        "SDFFlag", "SDFInt", "DFFlag", "SFFlag", "DFInt", "SFInt",
+        "DFFloat", "DFString", "DFLog", "FFlag", "FInt", "FFloat",
+        "FString", "FLog",
     )
 
-    private val FPS_FLAGS = setOf(
-        "TaskSchedulerTargetFps",
-        "DFIntTaskSchedulerTargetFps",
-        "TaskSchedulerLimitTargetFpsTo2402",
-        "FFlagTaskSchedulerLimitTargetFpsTo2402",
-        "FFlagGameBasicSettingsFramerateCap",
-        "FFlagGameBasicSettingsFramerateCap5",
-    ).map { it.uppercase() }.toSet()
-
     fun apply(context: Context, flagsJson: String, restartRoblox: Boolean = true): Result {
+        val status = ShizukuRunner.status(context)
+
         val normalizedJson = try {
             normalizeFlags(flagsJson).toString(2)
         } catch (e: Exception) {
-            val exported = exportOnly(context, "{\n}")
+            val exported = exportOnly(context, "{\n}\n")
             return Result(
                 ok = false,
                 message = "Invalid FastFlag JSON: ${e.message}",
                 targetPath = TARGET_FILE,
                 exportedPath = exported.absolutePath,
                 backupPath = BACKUP_FILE,
+                shizukuUid = status.uid,
             )
         }
 
-        val tempDir = File(context.filesDir, "layer1").apply { mkdirs() }
-        val temp = File(tempDir, "ClientAppSettings.json").apply { writeText(normalizedJson) }
         val exported = exportOnly(context, normalizedJson)
-
-        val targetDir = shellQuote(TARGET_DIR)
-        val target = shellQuote(TARGET_FILE)
-        val backup = shellQuote(BACKUP_FILE)
-        val source = shellQuote(temp.absolutePath)
-
-        val script = buildString {
-            append("set -e; ")
-            append("mkdir -p ").append(targetDir).append("; ")
-            append("if [ -f ").append(target).append(" ]; then cp ").append(target).append(" ").append(backup).append("; fi; ")
-            append("cp ").append(source).append(" ").append(target).append("; ")
-            append("chmod 0644 ").append(target).append("; ")
-            append("cmp -s ").append(source).append(" ").append(target).append("; ")
-            if (restartRoblox) {
-                append("am force-stop ").append(ROBLOX_PACKAGE).append("; ")
-                append("monkey -p ").append(ROBLOX_PACKAGE)
-                    .append(" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true; ")
-            }
-        }
-
-        val su = runSu(script)
-        return if (su.exitCode == 0) {
-            Result(
-                ok = true,
-                message = "Android Layer 1 JSON written and read back; Roblox restart requested. Current Roblox may still ignore it.",
+        if (!status.ready) {
+            return Result(
+                ok = false,
+                message = status.describe(),
                 targetPath = TARGET_FILE,
                 exportedPath = exported.absolutePath,
                 backupPath = BACKUP_FILE,
+                shizukuUid = status.uid,
+            )
+        }
+
+        val script = buildWriteScript(normalizedJson, restartRoblox)
+        val shell = ShizukuRunner.run(context, script)
+        val detail = shell.output.trim()
+        val uidText = when (status.uid) {
+            0 -> "Shizuku root (uid 0)"
+            2000 -> "Shizuku ADB shell (uid 2000)"
+            else -> "Shizuku uid ${status.uid}"
+        }
+
+        return if (shell.exitCode == 0) {
+            Result(
+                ok = true,
+                message = "FastFlags written through $uidText. Roblox will read $TARGET_FILE on next launch." +
+                    if (detail.isEmpty()) "" else "\n$detail",
+                targetPath = TARGET_FILE,
+                exportedPath = exported.absolutePath,
+                backupPath = BACKUP_FILE,
+                shizukuUid = status.uid,
             )
         } else {
             Result(
                 ok = false,
-                message = "Root write failed (exit ${su.exitCode}); JSON exported only. ${su.output.trim()}",
+                message = "Shizuku shell write failed (exit ${shell.exitCode}) through $uidText. JSON was exported only." +
+                    if (detail.isEmpty()) "" else "\n$detail",
                 targetPath = TARGET_FILE,
                 exportedPath = exported.absolutePath,
                 backupPath = BACKUP_FILE,
+                shizukuUid = status.uid,
             )
         }
     }
@@ -103,10 +107,8 @@ object Layer1Applier {
         val keys = input.keys()
         while (keys.hasNext()) {
             val originalName = keys.next()
-            val rawName = originalName.trim()
-            val name = normalizeFlagName(rawName)
+            val name = normalizeFlagName(originalName)
             if (name.isEmpty() || !looksLikeFlagName(name)) continue
-            if (FPS_FLAGS.contains(name.uppercase())) continue
 
             val value = input.opt(originalName)
             val stringValue = when (value) {
@@ -124,7 +126,6 @@ object Layer1Applier {
 
     fun normalizeFlagName(raw: String): String {
         val trimmed = raw.trim()
-        if (VALID_FLAG_PREFIXES.any { trimmed.startsWith(it) }) return trimmed
         if (trimmed.startsWith("DFlag") && trimmed.length > "DFlag".length) {
             return "DFFlag" + trimmed.removePrefix("DFlag")
         }
@@ -133,22 +134,59 @@ object Layer1Applier {
 
     fun looksLikeFlagName(name: String): Boolean {
         val t = name.trim()
-        val lower = t.lowercase()
-        return VALID_FLAG_PREFIXES.any { lower.startsWith(it.lowercase()) } ||
-            t.firstOrNull()?.isUpperCase() == true
+        if (t.isEmpty()) return false
+        if (VALID_FLAG_PREFIXES.any { t.startsWith(it) }) return true
+        return t.firstOrNull()?.isUpperCase() == true
     }
 
-    private fun runSu(script: String): SuResult {
-        return try {
-            val process = ProcessBuilder("su", "-c", script)
-                .redirectErrorStream(true)
-                .start()
-            val output = process.inputStream.bufferedReader().readText()
-            val exitCode = process.waitFor()
-            SuResult(exitCode, output)
-        } catch (e: Exception) {
-            SuResult(-1, e.message ?: "su failed")
+    private fun buildWriteScript(json: String, restartRoblox: Boolean): String {
+        val target = shellQuote(TARGET_FILE)
+        val directory = shellQuote(TARGET_DIR)
+        val backup = shellQuote(BACKUP_FILE)
+        val delimiter = safeDelimiter(json)
+        val expectedBytes = json.toByteArray(Charsets.UTF_8).size
+
+        return buildString {
+            append("set -e\n")
+            append("T=").append(target).append("\n")
+            append("B=").append(backup).append("\n")
+            append("mkdir -p ").append(directory).append("\n")
+            append("if [ -f \"\$T\" ] && [ ! -f \"\$B\" ]; then cp \"\$T\" \"\$B\"; fi\n")
+            append("cat > \"\$T.new\" <<'").append(delimiter).append("'\n")
+            append(json).append("\n")
+            append(delimiter).append("\n")
+            append("chmod 0644 \"\$T.new\"\n")
+            append("chcon u:object_r:shell_data_file:s0 \"\$T.new\" 2>/dev/null || true\n")
+            append("mv -f \"\$T.new\" \"\$T\"\n")
+            append("chmod 0644 \"\$T\"\n")
+            append("chcon u:object_r:shell_data_file:s0 \"\$T\" 2>/dev/null || true\n")
+            append("[ -r \"\$T\" ]\n")
+            append("[ \"\$(wc -c < \"\$T\" | tr -d ' ')\" -eq ").append(expectedBytes).append(" ]\n")
+            if (restartRoblox) {
+                append("am force-stop ").append(ROBLOX_PACKAGE).append(" 2>/dev/null || true\n")
+                append("if command -v monkey >/dev/null 2>&1; then\n")
+                append("  monkey -p ").append(ROBLOX_PACKAGE)
+                    .append(" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true\n")
+                append("else\n")
+                append("  am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p ")
+                    .append(ROBLOX_PACKAGE).append(" >/dev/null 2>&1 || true\n")
+                append("fi\n")
+            }
+            append("echo \"Wrote ").append(TARGET_FILE).append(" (")
+                .append(expectedBytes).append(" bytes)\"\n")
         }
+    }
+
+    /**
+     * A JSON string could theoretically contain a line that matches our
+     * heredoc delimiter. Pick a delimiter that cannot occur in the payload.
+     */
+    private fun safeDelimiter(json: String): String {
+        var delimiter = "MUTTSTRAP_LAYER1_EOF"
+        while (json.lineSequence().any { it.trim() == delimiter }) {
+            delimiter += "_"
+        }
+        return delimiter
     }
 
     private fun shellQuote(value: String): String {
