@@ -105,7 +105,11 @@ object ShizukuRunner {
     }
 
     /**
-     * Runs [script] inside a Shizuku UserService.
+     * Runs [script] with Shizuku's shell identity.
+     *
+     * Prefers Shizuku's hidden `newProcess`, the same one-shot path used by
+     * other Android flag tools. Falls back to a bound UserService if that
+     * reflection is unavailable on the installed Shizuku version.
      *
      * Must not be called on the main thread: Shizuku delivers the service
      * connection on the main looper, so blocking the main thread here would
@@ -118,6 +122,30 @@ object ShizukuRunner {
         val status = status(context)
         if (!status.ready) return Result(-1, status.describe())
 
+        runViaNewProcess(script)?.let { return it }
+        return runViaUserService(context, script, timeoutMs)
+    }
+
+    private fun runViaNewProcess(script: String): Result? {
+        return try {
+            val method = Shizuku::class.java.getDeclaredMethod(
+                "newProcess",
+                Array<String>::class.java,
+                Array<String>::class.java,
+                String::class.java,
+            )
+            method.isAccessible = true
+            val process = method.invoke(null, arrayOf("sh", "-c", script), null, null) as Process
+            val output = process.inputStream.bufferedReader().readText()
+            val error = process.errorStream.bufferedReader().readText()
+            val code = process.waitFor()
+            Result(code, (output + error).trim())
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private fun runViaUserService(context: Context, script: String, timeoutMs: Long): Result {
         val app = context.applicationContext
         val args = Shizuku.UserServiceArgs(
             ComponentName(app.packageName, ShizukuStarter::class.java.name),

@@ -7,6 +7,7 @@ This is **not** a full port of the Windows Muttstrap app. The original Muttstrap
 ## What works
 
 - Android app `com.muttstrap.mobile`, minSdk 26, targetSdk 35.
+- Uses Shizuku's one-shot process API with a bound `UserService` fallback, so the app never holds root itself.
 - Shizuku status, permission request, and UID display.
 - FastFlag JSON editor.
 - JSON normalization:
