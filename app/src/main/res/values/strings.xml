@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Muttstrap Mobile</string>
+    <string name="title">Muttstrap Mobile</string>
+    <string name="subtitle">Android Layer 1 FastFlag JSON writer. Requires root/su on current Android Roblox.</string>
+    <string name="apply_layer1">Apply Android Layer 1</string>
+    <string name="open_roblox">Open Roblox if installed</string>
+    <string name="notice">Best-effort Android Layer 1 only. Writes normalized ClientAppSettings.json to com.roblox.client, backs up existing file, verifies bytes, exports JSON, requests Roblox restart. No Layer 2 memory injection. Current Roblox may ignore it; unverified on device.</string>
+</resources>

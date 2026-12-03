@@ -1,0 +1,18 @@
+# Android build outputs
+build/
+app/build/
+.gradle/
+.kotlin/
+local.properties
+*.iml
+.idea/
+captures/
+keystore.jks
+*.keystore
+*.jks
+*.apk
+*.aab
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,64 @@
+# Android full-port attempt checklist
+
+Original upstream: `https://github.com/4anti/Muttstrap` v1.0.0, MIT licensed.
+
+This is not complete feature parity. "Portable" means the data or concept can be reused; it does not mean it is already wired into the Android app.
+
+| Original feature | Android status | Notes |
+|---|---|---|
+| Native Rust + Slint UI | Not ported | This scaffold uses a minimal Android `Activity`; original `ui/*.slint` is not yet reused. |
+| Windows 10/11 bootstrapper | Not applicable as-is | Android Roblox is a separate app; cannot replicate Windows package install/isolation. |
+| Version profiles / channel switching | Needs rewrite | No Android Roblox version-channel API is wired. |
+| Optional background Roblox updates | Not applicable as-is | Android app updates are handled by Play/Store or Roblox itself. |
+| Atomic Park-and-Rename build isolation | Windows-only | Requires filesystem semantics not available for Android Roblox. |
+| `roblox:` / `roblox-player:` protocol handling | Not ported | Android deep links differ; not registered in this scaffold. |
+| FastFlag JSON editor | Partially implemented | `Layer1Applier` normalizes JSON and writes string values; full original `src/fastflags.rs` preset/mod/FFM pipeline is not ported. |
+| Live in-memory FastFlag engine | Not ported | Windows process-memory behavior; not safe or equivalent on Android. |
+| Multi-source offsets / offset discovery | Not ported | Windows/Roblox process-memory specific. |
+| Shipped-default capture/revert | Not ported | No backup/revert engine in this scaffold. |
+| 56 curated preset packs across 19 games | Data copied | Upstream assets copied; not surfaced or validated in Android UI. |
+| Per-game `PlaceId` auto-profiles | Not wired | Needs game detection and Android data model. |
+| `ClientAppSettings.json` sync | Best-effort Android Layer 1 | Writes `/data/data/com.roblox.client/files/exe/ClientSettings/ClientAppSettings.json` with root/`su`, backup, byte verification, Roblox restart; current Android Roblox may ignore it; unverified. |
+| GlobalBasicSettings XML editor | Not ported | Needs Android-appropriate storage/export. |
+| Optional FFM Companion coexistence | Not wired | No FFM Android bridge. |
+| DPAPI-encrypted multi-account switcher | Not ported | Windows DPAPI is not available; Android Keystore design needed. |
+| Cross-Device Login | Not ported | No Roblox auth/token handling. |
+| Multi-instance launching | Not applicable as-is | Android Roblox is a single app instance. |
+| Auto window tiling | Not applicable | No desktop window management. |
+| Bootstrapper config importer | Not wired | Needs Android file picker and schema validation. |
+| Custom font picker | Not wired | Android font resources/APIs differ. |
+| Checksum-pinned emoji sets | Data copied | Not surfaced in UI. |
+| Bundled classic sounds / old avatar background | Data copied | No mod injection; Android Roblox compatibility unverified. |
+| Visual theme presets / backdrops | Not wired | Original assets copied; Android theme not generated. |
+| Custom splash screen designer | Not wired | Android splash API differs. |
+| About video player | Not wired | Android Media3/VideoView not added. |
+| Server browser | Not wired | Needs Roblox API/network layer. |
+| Lowest-ping city finder | Not wired | Needs network probing and permissions review. |
+| Recent servers | Not wired | No persistence/API. |
+| Discord Rich Presence | Not wired | Discord Android/Rich Presence support differs. |
+| Server region toasts | Not wired | Android notifications not added. |
+| Macro profiles | Not ported | Android accessibility/input restrictions; TOS review needed. |
+| Reversible Windows optimizer | Not applicable | No Windows registry/GPU/power/cleanup controls. |
+| Avatar Shop browser | Not wired | Needs Roblox API and Android WebView/browser handling. |
+| System tray controls | Not applicable | Android notifications/quick settings differ. |
+| Playtime tracker | Not wired | Needs Android usage-stats permission review. |
+| Health Check | Not wired | Needs Android/Roblox-specific checks. |
+| Crash Analyzer | Not wired | No crash collection. |
+| Scrubbed runtime console | Not wired | No runtime log scrubber in this scaffold. |
+| 26 languages / RTL | Data copied | Original translations copied; Android string resources not generated. |
+| Signed auto-updater (SHA-256 + Ed25519) | Not implemented | No release signing/updater in this scaffold. |
+| Signed web installer | Not applicable | Android distribution uses APK/AAB/store signing, not `MuttstrapSetup.exe`. |
+| Static MSVC runtime | Not applicable | Windows-only. |
+| MIT license / attribution | Preserved | `LICENSE` and `THIRD_PARTY_NOTICES.md` copied. |
+
+## Minimum viable next steps
+
+1. Decide which portable features are in scope; do not claim full parity.
+2. Split original code into platform-neutral core vs `src/win/` adapters.
+3. Remove/replace Windows-only `windows-sys` and `windows` dependencies for Android builds.
+4. Add Android Keystore account storage only if account features are explicitly in scope; never log tokens.
+5. Surface copied preset/translation assets in Android UI.
+6. Add local persistence and backup/revert before any settings sync.
+7. Add Android release signing and update verification before distributing.
+8. Build/test on Android SDK 35 with `gradle :app:assembleDebug`, `gradle :app:testDebugUnitTest`, and lint.
+9. Review Roblox terms before any live-memory, FastFlag injection, macro, mod, multi-instance, or account features.
