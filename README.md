@@ -85,7 +85,7 @@ The wrapper should execute the SDK's x86_64 `aapt2` under QEMU. Do not commit a 
 ./gradlew :app:lintDebug
 ```
 
-Unit tests cover FastFlag normalization and JSON serialization.
+Unit tests cover FastFlag normalization, JSON serialization, and the generated shell writer (executed against a temporary file).
 
 ## Status and limits
 

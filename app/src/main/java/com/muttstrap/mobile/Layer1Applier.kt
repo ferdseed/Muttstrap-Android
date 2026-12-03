@@ -139,12 +139,19 @@ object Layer1Applier {
         return t.firstOrNull()?.isUpperCase() == true
     }
 
-    private fun buildWriteScript(json: String, restartRoblox: Boolean): String {
-        val target = shellQuote(TARGET_FILE)
-        val directory = shellQuote(TARGET_DIR)
-        val backup = shellQuote(BACKUP_FILE)
+    internal fun buildWriteScript(
+        json: String,
+        restartRoblox: Boolean,
+        targetPath: String = TARGET_FILE,
+        backupPath: String = BACKUP_FILE,
+    ): String {
+        val target = shellQuote(targetPath)
+        val directory = shellQuote(targetPath.substringBeforeLast('/'))
+        val backup = shellQuote(backupPath)
         val delimiter = safeDelimiter(json)
-        val expectedBytes = json.toByteArray(Charsets.UTF_8).size
+        // The heredoc body ends with the newline that terminates the last JSON
+        // line, so the file is one byte longer than the JSON itself.
+        val expectedBytes = json.toByteArray(Charsets.UTF_8).size + 1
 
         return buildString {
             append("set -e\n")

@@ -6,6 +6,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
+import java.nio.file.Files
 
 class Layer1ApplierTest {
     @Test
@@ -72,5 +74,54 @@ class Layer1ApplierTest {
         val out = Layer1Applier.normalizeFlags("""{"FFlagA":"1"}""")
         val reparsed = JSONObject(out.toString(2))
         assertEquals("1", reparsed.getString("FFlagA"))
+    }
+
+    @Test
+    fun writeScriptWritesExactJsonAndPassesItsSizeCheck() {
+        val directory = Files.createTempDirectory("muttstrap-layer1").toFile()
+        val target = File(directory, "ClientAppSettings.json")
+        val json = "{\n  \"FFlagA\": \"1\",\n  \"FIntB\": \"0\"\n}"
+
+        val script = Layer1Applier.buildWriteScript(
+            json = json,
+            restartRoblox = false,
+            targetPath = target.path,
+            backupPath = "${target.path}.backup",
+        )
+
+        val process = ProcessBuilder("sh", "-c", script)
+            .redirectErrorStream(true)
+            .start()
+        val output = process.inputStream.bufferedReader().readText()
+
+        assertEquals("script failed:\n$output", 0, process.waitFor())
+        assertEquals(json + "\n", target.readText())
+        directory.deleteRecursively()
+    }
+
+    @Test
+    fun writeScriptTreatsQuotesBackticksAndDelimiterTextLiterally() {
+        val directory = Files.createTempDirectory("muttstrap-layer1").toFile()
+        val target = File(directory, "ClientAppSettings.json")
+        val json = "{\n" +
+            "  \"FStringA\": \"it's MUTTSTRAP_LAYER1_EOF \u00e9\",\n" +
+            "  \"FStringB\": \"\$ and ` backtick \\\\ slash\"\n" +
+            "}"
+
+        val script = Layer1Applier.buildWriteScript(
+            json = json,
+            restartRoblox = false,
+            targetPath = target.path,
+            backupPath = "${target.path}.backup",
+        )
+
+        val process = ProcessBuilder("sh", "-c", script)
+            .redirectErrorStream(true)
+            .start()
+        val output = process.inputStream.bufferedReader().readText()
+
+        assertEquals("script failed:\n$output", 0, process.waitFor())
+        assertEquals(json + "\n", target.readText())
+        directory.deleteRecursively()
     }
 }
