@@ -42,7 +42,7 @@ class MainActivity : Activity() {
     private lateinit var footerFlags: TextView
     private lateinit var flagInput: EditText
 
-    private var currentPage = 5
+    private var currentPage = 0
     private var presetGames: List<PresetGame> = emptyList()
     private var selectedGameTag: String? = null
     private var lastResult: String = ""
@@ -338,6 +338,7 @@ class MainActivity : Activity() {
         }
         pageContainer.addView(page)
         rebuildDrawer()
+        refreshShizukuStatus(keepResult = true)
     }
 
     private fun rebuildDrawer() {
@@ -750,6 +751,10 @@ class MainActivity : Activity() {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             setHorizontallyScrolling(false)
             setPadding(dp(12), dp(12), dp(12), dp(12))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            )
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}

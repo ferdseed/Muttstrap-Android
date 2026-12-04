@@ -47,11 +47,13 @@ This is **not** a full port of the Windows Muttstrap app. The original Muttstrap
 ## Use
 
 1. Open Muttstrap Mobile.
-2. Tap **Check Shizuku**.
-3. Tap **Grant Shizuku access** and approve the prompt.
-4. Paste or edit your FastFlag JSON.
-5. Tap **Apply Android Layer 1**.
+2. Tap the ☰ button and choose **FastFlag** (or tap the footer **Save and Launch** button after editing).
+3. In the FastFlag page, tap **Check** and then **Grant access**; approve Shizuku's prompt.
+4. Paste or edit your FastFlag JSON, or load a preset from **Preset Flags**.
+5. Tap the footer **Save and Launch** button.
 6. Roblox is stopped and relaunched. Check the in-game FPS display or the flag's visible effect.
+
+The footer **Save** button only exports the normalized JSON to app-private storage; it does not touch Roblox.
 
 If the write fails, the status line shows the Shizuku exit code and shell output. The exported JSON is still written to the app's private files.
 
