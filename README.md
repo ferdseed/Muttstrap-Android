@@ -7,6 +7,8 @@ This is **not** a full port of the Windows Muttstrap app. The original Muttstrap
 ## What works
 
 - Android app `com.muttstrap.mobile`, minSdk 26, targetSdk 35.
+- Muttstrap-style dark shell with the original drawer navigation: Home, Shop, Integrations, Global, Mods, FastFlag, Preset Flags, FastFlag Settings, Macro, Optimizer, Console, Appearance, Settings, About.
+- Home page with a place-ID join box and game shortcuts into the bundled preset catalog.
 - Uses Shizuku's one-shot process API with a bound `UserService` fallback, so the app never holds root itself.
 - Shizuku status, permission request, and UID display.
 - FastFlag JSON editor.

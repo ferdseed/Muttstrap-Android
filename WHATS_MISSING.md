@@ -29,6 +29,24 @@ Still required on a real device:
 
 The app can verify that the write and restart commands ran. It cannot verify Roblox's internal flag handling from outside the game.
 
+## UI parity
+
+The Android shell follows the Muttstrap palette, navigation sections, footer
+actions and card layout, but it is a native mobile recreation rather than the
+Slint UI running unchanged. These desktop pages render an in-app explanation
+instead of their Windows feature:
+
+- Shop
+- Integrations
+- Global flag sets
+- Mods
+- FastFlag Settings / importer / FFM
+- Macro
+- Optimizer
+- Console
+- Roblox account switching, friends and server browser
+- Discord RPC and deep protocol handlers
+
 ## Not implemented: Android Layer 2
 
 - Rooted `ptrace` memory read/write adapter
